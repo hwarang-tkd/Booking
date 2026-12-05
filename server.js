@@ -912,7 +912,7 @@ function createApp(cfg) {
         ...publicStudent(st), note: st.note, birthday: st.birthday, active: !!st.active, createdAt: st.created_at, lastLogin: st.last_login,
         gender: st.gender, healthNotes: st.health_notes, consentPrivacyAt: st.consent_privacy_at, consentPhoto: st.consent_photo,
         source: st.source, hasPassword: !!store.getAccount(st.email),
-        upcoming: st.upcoming, attended: st.attended, lastClass: st.last_class,
+        upcoming: st.upcoming, attended: st.attended, lastClass: st.last_class, owed: st.owed,
       })),
     };
   });

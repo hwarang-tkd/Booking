@@ -280,7 +280,7 @@ const EN = {
   '⚠️ 你目前沒有可用的': '⚠️ You currently have no ', '未扣時數': 'No hours used',
 
   '查看學員資料': 'View student profile', '只看這位學員的預約與出席率': 'Show only this student\'s bookings and attendance',
-  '不扣堂': 'No charge', '改回扣堂': 'Charge credit', '已改成不扣堂': 'Marked as no charge',
+  '不扣堂': 'No charge', '未扣堂（欠堂數）': 'Owing credits', '已約課但沒有堂數可扣，付費開卡後會自動扣抵': 'Booked without credits — will be applied automatically once a card is added', '改回扣堂': 'Charge credit', '已改成不扣堂': 'Marked as no charge',
   '已改回扣堂，但沒有可用的堂數，標示為未扣堂': 'Charging restored, but no usable credits — marked "No credit"',
   '把這堂改成「不扣堂」（例如補課、贈送）？': 'Mark this class as "No charge" (e.g. make-up or free class)?',
   '不會再提醒學員繳費。': 'The student will no longer be reminded to pay.',
@@ -535,6 +535,7 @@ const PATTERNS = [
   ['會退回「{}」1 堂。', (n) => `1 credit will be returned to "${n}".`],
   ['已改成不扣堂，退回「{}」1 堂', (n) => `Marked as no charge — 1 credit returned to "${n}"`],
   ['已改回扣堂，扣「{}」', (n) => `Charging restored — used "${n}"`],
+  ['🎫 −{} 堂（未扣堂）', (n) => `🎫 −${n} (no credit)`], ['另有 {} 堂尚未開始', (n) => `${n} more not started yet`],
   // 後台：固定課表
   ['{}・名額 {}', (s, n) => `${s} · capacity ${n}`], ['名額 {}', (n) => `Capacity ${n}`],
   ['從固定課表刪除「{} {} {}」？', (d, t, c) => `Remove "${c}" (${d} ${t}) from the weekly schedule?`],

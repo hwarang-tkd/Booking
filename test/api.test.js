@@ -1012,10 +1012,13 @@ describe('付費後自動扣抵之前未扣堂的課', () => {
     await book(40);                                   // 超過卡片到期日
     await book(8); await book(9);                     // 卡片只剩 1 堂可扣（先扣到 8）
 
+    const owed = async () => (await req('/api/admin/students', { auth: admin })).data.students.find((x) => x.id === st).owed;
+    assert.equal(await owed(), 6);                    // 不扣堂、體驗、取消、停課的不算
     const all0 = (await req(`/api/admin/all-bookings?from=${T.addDays(today(), -10)}&to=${T.addDays(today(), 60)}&noPass=1`, { auth: admin })).data;
     const r = await req(`/api/admin/students/${st}/passes`, { method: 'POST', auth: admin, body: {
       name: '3 堂', total: 3, startDate: T.addDays(today(), -5), endDate: T.addDays(today(), 30), categories: ['tkd'] } });
     assert.deepEqual(r.data.applied, { bookings: 3, rentals: 0, units: 3 });
+    assert.equal(await owed(), 3);
     const u = (await req(`/api/admin/passes/${r.data.id}/usage`, { auth: admin })).data;
     assert.equal(u.pass.used, 3);
     assert.deepEqual(u.items.map((x) => x.date).sort(), [-2, 2, 8].map((d) => T.addDays(today(), d)));

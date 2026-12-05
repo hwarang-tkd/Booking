@@ -389,7 +389,7 @@
   };
   const FILTERS = {
     all: () => true,
-    nocredit: (x) => x.active && x.credits.remaining === 0 && !x.credits.unlimited,
+    nocredit: (x) => x.owed > 0,
     expiring: (x) => x.active && (x.credits.unlimited ? daysUntil(x.credits.unlimitedUntil) <= 7
       : x.credits.remaining > 0 && (x.credits.remaining <= 1 || daysUntil(x.credits.nextExpiry) <= 7)),
     bday: (x) => x.active && isBdayMonth(x),
@@ -405,7 +405,7 @@
   }));
 
   function creditLine(x) {
-    return classCredit(x.credits) + rentalCredit(x.credits.rental);
+    return classCredit(x.credits, x.owed) + rentalCredit(x.credits.rental);
   }
   // 場地租借時數（沒有就不顯示）
   function rentalCredit(r) {
@@ -414,7 +414,9 @@
     return `<br><span class="badge ${left <= 7 ? 'warn' : 'ok'}">🏟 場租 ${r.unlimited ? '無限時數' : `剩 ${r.remaining} 小時`}</span>
       <span class="${left <= 7 ? '' : 'muted'}">${fmtDate(until)} 到期</span>`;
   }
-  function classCredit(c) {
+  function classCredit(c, owed = 0) {
+    // 已約課但沒有堂數可扣：顯示負數
+    const owe = owed > 0 ? `<span class="badge danger" title="已約課但沒有堂數可扣，付費開卡後會自動扣抵">🎫 −${owed} 堂（未扣堂）</span> ` : '';
     if (c.unlimited) {
       const left = daysUntil(c.unlimitedUntil);
       return `<span class="badge ${left <= 7 ? 'warn' : 'ok'}">🎫 無限堂</span>
@@ -422,11 +424,11 @@
         ${c.remaining ? `<span class="muted">・另有 ${c.remaining} 堂</span>` : ''}`;
     }
     if (!c.remaining) {
-      return `<span class="badge danger">🎫 沒有可用堂數</span>${c.future ? ` <span class="muted">（另有 ${c.future} 堂尚未開始）</span>` : ''}`;
+      return owe + (c.future ? `<span class="muted">另有 ${c.future} 堂尚未開始</span>` : '');
     }
     const left = daysUntil(c.nextExpiry);
     const warn = c.remaining <= 1 || left <= 7;
-    return `<span class="badge ${warn ? 'warn' : 'ok'}">🎫 剩 ${c.remaining} 堂</span>
+    return `${owe}<span class="badge ${warn ? 'warn' : 'ok'}">🎫 剩 ${c.remaining} 堂</span>
       <span class="${left <= 7 ? '' : 'muted'}">${fmtDate(c.nextExpiry)} 到期${left <= 7 ? `（${left === 0 ? '今天' : `還有 ${left} 天`}）` : ''}</span>`;
   }
 
