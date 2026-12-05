@@ -182,10 +182,16 @@ dialog {
   background: var(--surface); color: var(--text); box-shadow: 0 20px 60px rgba(0, 0, 0, .3);
 }
 dialog::backdrop { background: rgba(10, 14, 24, .55); }
-dialog .dlg-head { padding: 18px 20px 0; }
+/* 對話框只有內容區一條捲軸：標題和按鈕固定，背景頁面不跟著捲 */
+dialog[open] { display: flex; flex-direction: column; max-height: calc(100dvh - 32px); overflow: hidden; }
+dialog > form { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+dialog .dlg-head { padding: 18px 20px 0; flex: none; }
 dialog .dlg-head h3 { margin: 0; font-size: 1.15rem; }
-dialog .dlg-body { padding: 14px 20px; }
-dialog .dlg-foot { padding: 0 20px 20px; display: flex; gap: 8px; justify-content: flex-end; }
+dialog .dlg-body { padding: 14px 20px; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+dialog .dlg-foot { padding: 0 20px 20px; display: flex; gap: 8px; justify-content: flex-end; flex: none; }
+/* 內容會變動的大對話框固定高度，展開紀錄、切換卡種時不會上下跳 */
+dialog.tall[open] { height: min(900px, calc(100dvh - 32px)); }
+html:has(dialog[open]) { overflow: hidden; }
 .summary { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; font-size: .95rem; }
 .code-box {
   font: 700 2rem/1.2 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .2em;
