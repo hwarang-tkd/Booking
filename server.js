@@ -316,7 +316,10 @@ function createApp(cfg) {
     contactEmail: cfg.contactEmail, categories: CATEGORIES,
   }));
 
-  route('GET', /^\/api\/templates$/, () => ({ templates: store.listTemplates().map(publicTemplate) }));
+  route('GET', /^\/api\/templates$/, () => ({ templates: store.listTemplates().map(publicTemplate),
+    // 每週固定租借的時段（還有效的；不公開租借人）
+    fixed: store.rentalBlocks().filter((b) => !b.end_date || b.end_date >= today())
+      .map((b) => ({ weekday: b.weekday, start: b.start, end: b.end })) }));
 
   route('GET', /^\/api\/slots$/, (req, url) => {
     const d = today();
@@ -327,8 +330,13 @@ function createApp(cfg) {
     const lastDay = T.addDays(d, cfg.bookAheadDays + 1);
     let to = T.addDays(from, days);
     if (to > lastDay) to = lastDay;
-    if (from >= to) return { slots: [] };
+    if (from >= to) return { slots: [], fixed: [] };
     ensureGenerated(lastDay);
+    // 固定租借的時段也列在課表上（不公開租借人）
+    const fixed = [];
+    for (let day = from; day < to; day = T.addDays(day, 1)) {
+      for (const b of store.rentalBlocksOn(day)) fixed.push({ date: day, start: b.start, end: b.end });
+    }
     // 登入時標示家庭成員已預約的課：slotId → [studentId]
     const booked = new Map();
     for (const st of currentFamily(req, false) || []) {
@@ -339,6 +347,7 @@ function createApp(cfg) {
     return {
       slots: store.listSlots(from + 'T00:00', to + 'T00:00').filter(isOpen)
         .map((s) => ({ ...publicSlot(s), mine: booked.has(s.id), mineIds: booked.get(s.id) || [] })),
+      fixed,
     };
   });
 
@@ -654,7 +663,7 @@ function createApp(cfg) {
   function parseBlock(b) {
     const weekday = int(b.weekday, 0, 6, '星期');
     for (const k of ['start', 'end']) {
-      if (!T.isValidTime(b[k]) || R.toMin(b[k]) % R.STEP) throw new HttpError(400, '時間需為整點或半點');
+      if (!T.isValidTime(b[k])) throw new HttpError(400, '時間格式錯誤');
     }
     if (R.toMin(b.end) <= R.toMin(b.start)) throw new HttpError(400, '結束時間需晚於開始時間');
     const date = (k) => {

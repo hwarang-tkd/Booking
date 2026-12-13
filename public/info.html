@@ -47,13 +47,16 @@
       const box = document.getElementById('week');
       try {
         const cfg = await applyConfig();
-        const { templates } = await api('/api/templates');
+        const { templates, fixed = [] } = await api('/api/templates');
         box.innerHTML = '';
         for (const d of [1, 2, 3, 4, 5, 6, 0]) {
           const col = document.createElement('div');
           col.className = 'col';
-          const items = templates.filter((t) => t.weekday === d);
-          col.innerHTML = `<h3>禮拜${DOW[d]}</h3>` + (items.length ? items.map((t) => `
+          const items = [...templates.filter((t) => t.weekday === d),
+            ...fixed.filter((f) => f.weekday === d).map((f) => ({ ...f, fixed: true, time: f.start }))]
+            .sort((a, b) => a.time.localeCompare(b.time));
+          col.innerHTML = `<h3>禮拜${DOW[d]}</h3>` + (items.length ? items.map((t) => t.fixed ? `
+            <div class="cls fixed"><div><b>📌 場地固定租借</b></div><div class="t">${t.start}–${t.end}</div></div>` : `
             <div class="cls" style="${catStyle(t.category)}">
               <div><b>${esc(ctitle(t))}</b>${csub(t) ? `<span class="st">${csub(t).split('・').map(esc).join('<i>・</i><br>')}</span>` : ''}</div>
               <div class="t">${t.time}–${endTime('2000-01-01T' + t.time, t.durationMin)}</div>

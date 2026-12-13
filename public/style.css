@@ -395,3 +395,6 @@ tr.past-head td { background: var(--surface-2); color: var(--muted); font-size: 
 .all-table tr.past-head { padding: 0; }
 .past-divider { display: flex; align-items: center; gap: 10px; margin: 22px 0 10px; color: var(--muted); font-size: .85rem; font-weight: 700; }
 .past-divider::before, .past-divider::after { content: ""; flex: 1; border-top: 1px dashed var(--border); }
+.card.fixed-rental { background: var(--surface-2); border-left: 4px solid var(--muted); box-shadow: none; }
+.card.fixed-rental .title { color: var(--muted); }
+.week .cls.fixed { background: var(--surface-2); color: var(--muted); border: 1px dashed var(--muted); }

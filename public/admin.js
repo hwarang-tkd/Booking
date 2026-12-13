@@ -995,9 +995,7 @@
     const bf = $('blockForm');
     bf.weekday.innerHTML = [1, 2, 3, 4, 5, 6, 0].map((d) => `<option value="${d}">禮拜${DOW[d]}</option>`).join('');
     bf.weekday.value = '3';
-    bf.start.innerHTML = starts.map((t) => `<option>${t}</option>`).join('');
-    bf.end.innerHTML = [...starts.slice(1), rc.close].map((t) => `<option>${t}</option>`).join('');
-    bf.start.value = starts.includes('17:00') ? '17:00' : starts[0];
+    bf.start.value = '17:00';
     bf.end.value = '18:30';
   }
 

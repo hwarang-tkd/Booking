@@ -175,8 +175,8 @@
           <input type="hidden" name="id">
           <div class="row">
             <label class="field">星期 <select name="weekday"></select></label>
-            <label class="field">開始 <select name="start"></select></label>
-            <label class="field">結束 <select name="end"></select></label>
+            <label class="field">開始 <input type="time" name="start" step="300" required></label>
+            <label class="field">結束 <input type="time" name="end" step="300" required></label>
           </div>
           <div class="row">
             <label class="field">租借人 <span class="hint">（選填）</span><input type="text" name="name" maxlength="60" placeholder="固定租借"></label>

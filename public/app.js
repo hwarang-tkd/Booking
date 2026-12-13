@@ -1,6 +1,6 @@
 (async () => {
   const $ = (id) => document.getElementById(id);
-  let cfg, all = [], slots = [], selected = null, booking = null, filter = 'all';
+  let cfg, all = [], slots = [], fixed = [], selected = null, booking = null, filter = 'all';
 
   document.querySelectorAll('dialog [data-close]').forEach((b) =>
     b.addEventListener('click', () => b.closest('dialog').close()));
@@ -19,6 +19,7 @@
     try {
       const r = await sapi(`/api/slots?days=${cfg.bookAheadDays + 1}`);
       all = r.slots;
+      fixed = r.fixed || [];
       applyFilter();
     } catch (e) {
       $('list').innerHTML = `<div class="alert error">${esc(e.message)}</div>`;
@@ -73,20 +74,34 @@
     el.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }
 
+  // 固定租借：場地已被租用，課表上顯示但不能預約
+  function fixedCard(f) {
+    const el = document.createElement('div');
+    el.className = 'card slot fixed-rental';
+    el.innerHTML = `<div class="time"><b>${f.start}</b><small>至 ${f.end}</small></div>
+      <div class="info"><div class="title">📌 場地固定租借</div>
+        <div class="note">這個時段場地已被租用</div></div>`;
+    return el;
+  }
+
   function renderList() {
     const list = $('list');
     const day = slots.filter((s) => s.startAt.startsWith(selected));
+    const rentals = fixed.filter((f) => f.date === selected);
     if (!day.length) {
       const next = slots.find((s) => s.startAt.slice(0, 10) > selected);
       list.innerHTML = `<div class="card empty">${fmtDate(selected)} 沒有${filter === 'all' ? '' : '「' + esc(catName(filter)) + '」'}開放預約的課程` +
         (next ? `<br><button class="btn ghost" id="jump">看下一個有課的日子：${fmtDate(next.startAt.slice(0, 10))} →</button>` : '') +
         `</div>`;
       if (next) $('jump').onclick = () => { selected = next.startAt.slice(0, 10); renderDates(); renderList(); };
+      for (const f of rentals) list.appendChild(fixedCard(f));
       return;
     }
     list.innerHTML = '';
     const family = auth.token ? auth.students : [];
+    const pending = [...rentals];
     for (const s of day) {
+      while (pending.length && pending[0].start < s.startAt.slice(11)) list.appendChild(fixedCard(pending.shift()));
       const full = s.remaining <= 0;
       // 家庭帳號：全部成員都約了才算「已預約」，否則還能幫其他人約
       const ids = s.mineIds || [];
@@ -119,6 +134,7 @@
       if (btn) btn.onclick = () => openBooking(s);
       list.appendChild(card);
     }
+    for (const f of pending) list.appendChild(fixedCard(f));
   }
 
   async function openBooking(s) {

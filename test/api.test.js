@@ -1085,7 +1085,7 @@ describe('付費後自動扣抵之前未扣堂的課', () => {
 
   test('固定租借：預設每週三 17:00–18:30，整個場地不能租；可新增、修改、刪除', async () => {
     const { blocks } = (await req('/api/admin/rental-blocks', { auth: admin })).data;
-    assert.deepEqual(blocks.map((b) => [b.weekday, b.start, b.end]), [[3, '17:00', '18:30']]);
+    assert.deepEqual(blocks.map((b) => [b.weekday, b.start, b.end]), [[1, '18:20', '19:20'], [3, '17:00', '18:30']]);
     // 下一個週三
     let wed = T.addDays(today(), 3);
     while (T.weekday(wed) !== 3) wed = T.addDays(wed, 1);
@@ -1112,7 +1112,15 @@ describe('付費後自動扣抵之前未扣堂的課', () => {
     assert.equal((await req('/api/admin/rental-blocks', { method: 'POST', auth: admin, body: { weekday: 3, start: '18:00', end: '17:00' } })).status, 400);
     assert.equal((await req('/api/admin/rental-blocks', { method: 'POST', body: { weekday: 3, start: '10:00', end: '11:00' } })).status, 401);
     // 刪除預設的週三 → 可以租了
-    assert.equal((await req(`/api/admin/rental-blocks/${blocks[0].id}`, { method: 'DELETE', auth: admin })).status, 200);
+    // 週一 18:20–19:20：沒對齊半點也會擋住 18:00–19:30 的格子
+    let mon = T.addDays(today(), 3);
+    while (T.weekday(mon) !== 1) mon = T.addDays(mon, 1);
+    const ms = (await req(`/api/rentals/availability?date=${mon}`)).data.segments;
+    assert.deepEqual(ms.filter((s) => s.fixed).map((s) => s.time), ['18:00', '18:30', '19:00']);
+    // 前台課表也會列出固定租借（不公開租借人）
+    const sl = (await req(`/api/slots?from=${mon}&days=1`)).data;
+    assert.deepEqual(sl.fixed, [{ date: mon, start: '18:20', end: '19:20' }]);
+    assert.equal((await req(`/api/admin/rental-blocks/${blocks[1].id}`, { method: 'DELETE', auth: admin })).status, 200);
     const ok2 = await req('/api/rentals', { method: 'POST', auth: t, body: { type: 'self', date: wed, start: '17:00', hours: 1 } });
     assert.equal(ok2.status, 201);
     for (const id of [ok1.data.rental.id, ok2.data.rental.id]) await req(`/api/admin/rentals/${id}/cancel`, { method: 'POST', auth: admin });

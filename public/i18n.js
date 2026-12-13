@@ -230,6 +230,7 @@ const EN = {
   '這個時段已經有人租借（一對一或自主訓練），不能包場': 'others have rented this time, so it can\'t be booked out',
   '這個時段的一對一已經滿 3 組': 'one-on-one is full (3 pairs)', '這個時段的自主訓練已經滿 6 人': 'self-training is full (6 people)',
   '租借人姓名': 'Renter name', '重複週數': 'Repeat weeks',
+  '📌 場地固定租借': '📌 Venue rented (weekly)', '這個時段場地已被租用': 'The venue is rented out at this time',
   '固定租借（每週）': 'Fixed weekly rentals', '固定租借': 'Fixed rental', '📌 固定租借': '📌 Fixed rental', '整個場地': 'Whole venue',
   '每週固定被租用的時段，整個場地都不能再租借（學員租借頁會顯示「固定租借」）。':
     'Time slots rented out every week. The whole venue is unavailable then (the rental page shows "Fixed rental").',
