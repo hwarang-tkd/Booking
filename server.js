@@ -99,6 +99,17 @@ const normEmail = (v) => {
 };
 const category = (v) => (CATEGORY_IDS.includes(v) ? v : 'other');
 
+// 即將到來的排最上面（由近到遠），已經結束的排在下面（最近的在前）。同時間的保留原本順序。
+function upcomingFirst(list, startOf, endOf, nowT) {
+  const up = [], past = [];
+  for (const x of list) (endOf(x) > nowT ? up : past).push(x);
+  up.sort((a, b) => startOf(a).localeCompare(startOf(b)));
+  past.sort((a, b) => startOf(b).localeCompare(startOf(a)));
+  return [...up, ...past];
+}
+const itemStart = (x) => `${x.date}T${x.start}`;
+const itemEnd = (x) => `${x.date}T${x.end}`;
+
 function createApp(cfg) {
   const db = openDb(cfg.dbPath);
   const store = createStore(db);
@@ -825,8 +836,8 @@ function createApp(cfg) {
     const typeName = (it) => (it.kind === 'rental' ? R.RENTAL_TYPES[it.rentalType].name : `${it.title} ${it.titleEn || ''}`);
     const match = (it) => !kw || [it.name, it.email, it.phone, typeName(it), it.passName, it.note]
       .some((v) => String(v || '').toLowerCase().includes(kw));
-    const list = items.filter((it) => wanted(it) && match(it))
-      .sort((x, y) => `${x.date}${x.start}`.localeCompare(`${y.date}${y.start}`) || String(x.name).localeCompare(String(y.name)));
+    const list = upcomingFirst(items.filter((it) => wanted(it) && match(it))
+      .sort((x, y) => String(x.name).localeCompare(String(y.name))), itemStart, itemEnd, nowT);
     const count = (st) => list.filter((x) => x.status === st).length;
     const att = attendanceOf(list.filter((x) => x.kind === 'class'));
     return {
@@ -834,7 +845,7 @@ function createApp(cfg) {
       counts: { booked: count('booked'), attended: count('attended'), absent: count('absent'), cancelled: count('cancelled'),
         slotCancelled: count('slotCancelled'), noPass: list.filter((x) => x.noPass).length,
         classes: list.filter((x) => x.kind === 'class').length, rentals: list.filter((x) => x.kind === 'rental').length },
-      items: list.slice(0, 2000), truncated: list.length > 2000,
+      items: list.slice(0, 2000).map((it) => ({ ...it, past: itemEnd(it) <= nowT })), truncated: list.length > 2000,
     };
   });
 
@@ -1090,10 +1101,11 @@ function createApp(cfg) {
     const st = store.getStudent(Number(id));
     if (!st) throw new HttpError(404, '找不到這位學員');
     return {
-      bookings: store.studentBookings(st.id, '0000').reverse().map((b) => ({
+      bookings: upcomingFirst(store.studentBookings(st.id, '0000').map((b) => ({ ...b, end_at: T.fromMs(T.toMs(b.start_at) + b.duration_min * 60000) })),
+        (b) => b.start_at, (b) => b.end_at, now()).map((b) => ({
         id: b.id, status: b.status, trial: !!b.trial, passName: b.pass_name, title: b.title, category: b.category, startAt: b.start_at,
-        durationMin: b.duration_min, slotCancelled: !!b.slot_cancelled, past: b.start_at <= now(), absent: b.attendance === 'absent',
-        waived: !!b.waived,
+        durationMin: b.duration_min, slotCancelled: !!b.slot_cancelled, past: b.start_at <= now(), ended: b.end_at <= now(),
+        absent: b.attendance === 'absent', waived: !!b.waived,
       })),
     };
   });
@@ -1190,7 +1202,7 @@ function createApp(cfg) {
       status: r.status === 'cancelled' ? 'cancelled' : `${r.date}T${r.start}` <= nowT ? 'attended' : 'booked',
       counted: r.status === 'active', units: r.units,
     }));
-    const items = [...bookings, ...rentals].sort((a, b) => `${b.date}${b.start}`.localeCompare(`${a.date}${a.start}`));
+    const items = upcomingFirst([...bookings, ...rentals], itemStart, itemEnd, nowT).map((it) => ({ ...it, past: itemEnd(it) <= nowT }));
     const adjustments = store.passLogs(p.id).filter((l) => l.action === 'adjust' || (l.action === 'create' && l.detail.used))
       .map((l) => ({ at: l.at, delta: l.action === 'adjust' ? l.detail.delta : l.detail.used, action: l.action }));
     return { pass: publicPass(p), items, adjustments, attendance: attendanceOf(bookings) };

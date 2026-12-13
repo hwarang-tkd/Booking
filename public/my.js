@@ -54,8 +54,8 @@
       };
       section(`即將上課（${upcoming.filter((b) => !b.slotCancelled).length}）`, upcoming,
         '目前沒有預約<br><a class="btn ghost" href="/">去預約課程 →</a>');
-      if (past.length) section('最近上過的課', past.reverse());
       if (cancelled.length) section('已取消', cancelled);
+      if (past.length) section('最近上過的課', past.reverse());   // 已經上過的放最下面
     } catch (e) {
       if (e.status === 401) return show();
       res.innerHTML = `<div class="alert error">${esc(e.message)}</div>`;
@@ -158,7 +158,8 @@
     const box = $('rentals');
     try {
       const { rentals } = await sapi('/api/my/rentals');
-      const list = rentals.filter((r) => r.status === 'active' || !r.past);
+      const shown = rentals.filter((r) => r.status === 'active' || !r.past);
+      const list = [...shown.filter((r) => !r.past), ...shown.filter((r) => r.past).reverse()];   // 已使用的放最下面
       if (!list.length) {
         box.innerHTML = '<div class="card empty" style="padding:18px">沒有場地租借<br><a class="btn ghost" href="/rent">租借場地 →</a></div>';
         return;

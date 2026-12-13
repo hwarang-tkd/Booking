@@ -157,8 +157,12 @@
     }
     const total = slots.filter((s) => !s.cancelled).reduce((n, s) => n + s.booked, 0);
     box.innerHTML = `<p class="muted" style="margin:0 0 6px;font-size:.9rem">本週共 ${slots.filter((s) => !s.cancelled).length} 堂課、${total} 人次預約</p>`;
+    // 即將到來的在上面（由近到遠），已結束的移到最下面（最近的在前）
+    const ended = (s) => endAt(s.startAt, s.durationMin) <= now;
+    const up = slots.filter((s) => !ended(s));
+    const done = slots.filter(ended).reverse();
     let lastDay = '';
-    for (const s of slots) {
+    const put = (s) => {
       const day = s.startAt.slice(0, 10);
       if (day !== lastDay) {
         const h = document.createElement('div');
@@ -166,8 +170,15 @@
         box.appendChild(h); lastDay = day;
       }
       box.appendChild(slotCard(s));
+    };
+    up.forEach(put);
+    if (done.length) {
+      const d = document.createElement('div'); d.className = 'past-divider'; d.textContent = `已結束（${done.length}）`;
+      box.appendChild(d); lastDay = '';
     }
+    done.forEach(put);
   }
+  const endAt = (startAt, min) => startAt.slice(0, 11) + endTime(startAt, min);
 
   function slotCard(s) {
     const past = s.startAt <= now;
@@ -607,7 +618,7 @@
     $('histDlg').showModal();
     try {
       const { bookings } = await call(`/api/admin/students/${x.id}/bookings`);
-      $('histBody').innerHTML = bookings.length ? `<div class="roster" style="border:none;margin:0;padding:0"><table><tbody>${bookings.map((b) => `
+      $('histBody').innerHTML = bookings.length ? `<div class="roster" style="border:none;margin:0;padding:0"><table><tbody>${pastDivider(bookings, (b) => b.ended, (b) => `
         <tr class="${b.status}">
           <td><span class="tag" style="${catStyle(b.category)}">&nbsp;</span></td>
           <td>${fmtDate(b.startAt.slice(0, 10))} ${b.startAt.slice(11)}<br><b>${esc(ctitle(b))}</b></td>
@@ -616,7 +627,7 @@
             ${b.trial ? '<span class="badge warn">體驗</span>' : ''}
             ${b.status === 'active' && !b.slotCancelled ? (b.passName ? `<div class="muted" style="font-size:.8rem">🎫 ${esc(b.passName)}</div>`
               : b.trial ? '' : b.waived ? '<span class="badge">不扣堂</span>' : '<span class="badge danger">未扣堂</span>') : ''}</td>
-        </tr>`).join('')}</tbody></table></div>` : '<div class="empty">還沒有預約紀錄</div>';
+        </tr>`, pastRow(3))}</tbody></table></div>` : '<div class="empty">還沒有預約紀錄</div>';
     } catch (e) { $('histBody').innerHTML = `<div class="alert error">${esc(e.message)}</div>`; }
   }
 
@@ -998,7 +1009,15 @@
       if (!rentals.length) { box.innerHTML = '<div class="card empty">這週沒有場地租借</div>'; return; }
       box.innerHTML = '';
       let last = '';
-      for (const r of rentals) {
+      // 即將到來的在上面，已結束的移到最下面（最近的在前）
+      const nowT = (await api('/api/config')).now;
+      const over = (r) => `${r.date}T${r.end}` <= nowT;
+      const ordered = [...rentals.filter((r) => !over(r)), ...rentals.filter(over).reverse()];
+      for (const r of ordered) {
+        if (over(r) && !box.querySelector('.past-divider') && ordered[0] !== r) {
+          const d = document.createElement('div'); d.className = 'past-divider';
+          d.textContent = `已結束（${rentals.filter(over).length}）`; box.appendChild(d); last = '';
+        }
         if (r.date !== last) {
           const h = document.createElement('div'); h.className = 'day-head'; h.textContent = fmtDate(r.date); box.appendChild(h); last = r.date;
         }
@@ -1224,7 +1243,7 @@
         sb.classList.remove('hidden');
       } else sb.classList.add('hidden');
       if (!r.items.length) { box.innerHTML = '<div class="card empty">沒有符合的預約</div>'; return; }
-      const rows = r.items.map((it) => {
+      const rows = pastDivider(r.items, (it) => it.past, (it) => {
         const [cls, label] = ALL_STATUS[it.status];
         const what = it.kind === 'class'
           ? `<b>${esc(ctitle(it))}</b>${it.trial ? ' <span class="badge warn">體驗</span>' : ''}`
@@ -1250,7 +1269,7 @@
           <td data-l="" style="white-space:nowrap">${att}${it.kind === 'class' && !it.trial && ['booked', 'attended', 'absent'].includes(it.status)
             ? `<button class="btn ghost small" data-waive="${it.id}:${it.waived ? 0 : 1}" data-pass="${esc(it.passName || '')}">${it.waived ? '改回扣堂' : '不扣堂'}</button>` : ''}${canCancel ? `<button class="btn ghost small" data-cancel="${it.kind}:${it.id}">取消</button>` : ''}</td>
         </tr>`;
-      }).join('');
+      }, pastRow(7));
       box.innerHTML = `${r.truncated ? '<p class="alert error">資料太多，只顯示前 2,000 筆，請縮小範圍或改用匯出。</p>' : ''}
         <div class="card" style="padding:0;overflow:hidden"><table class="all-table">
         <thead><tr><th>日期</th><th>項目</th><th>學員</th><th>狀態</th><th>扣堂／費用</th><th>預約</th><th></th></tr></thead>

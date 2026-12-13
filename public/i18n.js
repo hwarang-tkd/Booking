@@ -45,7 +45,7 @@ const EN = {
   // 我的預約
   '用你的信箱登入，查看和取消預約。': 'Log in with your email to see and cancel your bookings.',
   '＋ 預約課程': '+ Book a Class', '我的堂數': 'My Credits', '目前沒有預約': 'No upcoming bookings',
-  '去預約課程 →': 'Book a class →', '最近上過的課': 'Recent classes', '已取消': 'Cancelled',
+  '去預約課程 →': 'Book a class →', '最近上過的課': 'Recent classes', '已結束': 'Past', '已取消': 'Cancelled',
   '目前沒有堂數，請聯絡老師購買課程方案。': 'You have no class credits. Please contact your instructor to purchase a plan.',
   '本堂停課': 'Class cancelled', '已上課': 'Attended', '預約成功': 'Booked', '取消預約': 'Cancel booking',
   '已取消預約': 'Booking cancelled', '體驗課': 'Trial class', '使用中': 'Active', '尚未開始': 'Not started',
@@ -380,6 +380,7 @@ const PATTERNS = [
 
 
   // 後台：課表
+  ['已結束（{}）', (a) => `Past (${a})`],
   ['本週共 {} 堂課、{} 人次預約', (a, b) => `${plural(a, 'class', 'classes')}, ${plural(b, 'booking', 'bookings')} this week`],
   ['名單（{}，體驗 {}）', (a, b) => `Roster (${a}, ${b} trial)`], ['名單（{}）', (a) => `Roster (${a})`],
   ['確定 {}「{}」停課？', (s, c) => `Cancel "${c}" on ${s}?`],

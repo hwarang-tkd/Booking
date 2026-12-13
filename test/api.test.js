@@ -658,8 +658,13 @@ describe('API', () => {
     const all = (await req(`/api/admin/all-bookings?from=${from}&to=${to}`, { auth: token })).data;
     assert.ok(all.counts.classes > 0 && all.counts.rentals > 0);
     assert.equal(all.total, all.items.length);
-    const sorted = all.items.map((x) => `${x.date}${x.start}`);
-    assert.deepEqual(sorted, [...sorted].sort());
+    // 即將到來的在上面（由近到遠），已結束的在下面（最近的在前）
+    const k = (x) => `${x.date}${x.start}`;
+    const firstPast = all.items.findIndex((x) => x.past);
+    const up = firstPast < 0 ? all.items : all.items.slice(0, firstPast), done = firstPast < 0 ? [] : all.items.slice(firstPast);
+    assert.ok(done.every((x) => x.past) && up.every((x) => !x.past));
+    assert.deepEqual(up.map(k), up.map(k).sort());
+    assert.deepEqual(done.map(k), done.map(k).sort().reverse());
     const cls = (await req(`/api/admin/all-bookings?from=${from}&to=${to}&kind=class`, { auth: token })).data;
     assert.ok(cls.items.every((x) => x.kind === 'class'));
     const rent = (await req(`/api/admin/all-bookings?from=${from}&to=${to}&kind=rental`, { auth: token })).data;
@@ -1061,6 +1066,21 @@ describe('付費後自動扣抵之前未扣堂的課', () => {
     const again = (await req(`/api/admin/all-bookings?from=${today()}&to=${T.addDays(today(), 10)}&studentId=${sid}`, { auth: admin })).data;
     assert.equal(again.counts.noPass, 1);
     assert.equal((await req(`/api/admin/passes/${pid}/usage`, { auth: admin })).data.pass.used, 1);
+  });
+
+  test('預約紀錄與使用紀錄：即將到來的在上面，已結束的在下面', async () => {
+    const sid = (await req('/api/admin/students', { method: 'POST', auth: admin, body: { name: '排序生', email: 'order@example.com' } })).data.id;
+    const pid = (await req(`/api/admin/students/${sid}/passes`, { method: 'POST', auth: admin, body: {
+      name: '10 堂', total: 10, startDate: T.addDays(today(), -20), endDate: T.addDays(today(), 30) } })).data.id;
+    for (const day of [-9, 5, -2, 2]) {
+      await req(`/api/admin/slots/${await mkSlot(day, '09:00')}/bookings`, { method: 'POST', auth: admin, body: { studentId: sid } });
+    }
+    const hist = (await req(`/api/admin/students/${sid}/bookings`, { auth: admin })).data.bookings;
+    assert.deepEqual(hist.map((b) => b.startAt.slice(0, 10)), [2, 5, -2, -9].map((n) => T.addDays(today(), n)));
+    assert.deepEqual(hist.map((b) => b.ended), [false, false, true, true]);
+    const usage = (await req(`/api/admin/passes/${pid}/usage`, { auth: admin })).data.items;
+    assert.deepEqual(usage.map((x) => x.date), [2, 5, -2, -9].map((n) => T.addDays(today(), n)));
+    assert.deepEqual(usage.map((x) => x.past), [false, false, true, true]);
   });
 
   test('場地租借：開場租卡後扣抵未付款的租借', async () => {
