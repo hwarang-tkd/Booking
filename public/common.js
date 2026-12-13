@@ -82,7 +82,8 @@ async function applyConfig() {
   const foot = document.querySelector('footer.site');
   if (foot && cfg.address) {
     foot.innerHTML = `${esc(cfg.schoolName)}・${esc(cfg.address)}${cfg.addressNote ? `<br>${esc(cfg.addressNote)}` : ''}` +
-      (cfg.facebookUrl ? `<br><a href="${esc(cfg.facebookUrl)}" target="_blank" rel="noopener">Facebook 粉絲專頁</a>` : '');
+      (cfg.facebookUrl ? `<br><a href="${esc(cfg.facebookUrl)}" target="_blank" rel="noopener">Facebook 粉絲專頁</a>` : '') +
+      (location.pathname.startsWith('/admin') || platform().standalone ? '' : '<br><a href="/install">📲 加到手機主畫面</a>');
   }
   document.title = `${tr(document.title)}｜${cfg.schoolName}`;
   return cfg;
@@ -233,3 +234,67 @@ function usageHtml(u, { showName = false } = {}) {
   if (!rows.length && !adj.length) return '<p class="muted" style="margin:4px 0">還沒有使用紀錄</p>';
   return `${head}<table class="usage"><tbody>${rows.join('')}${adj.join('')}</tbody></table>`;
 }
+
+// ---------- 加到主畫面（PWA） ----------
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
+
+/** 判斷手機種類、是否已經用 App 開啟、是否在 LINE 等 App 的內建瀏覽器裡。 */
+function platform() {
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const android = /Android/.test(ua);
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const inApp = /\bLine\//i.test(ua) ? 'LINE' : /FBAN|FBAV|FB_IAB/.test(ua) ? 'Facebook' : /Instagram/.test(ua) ? 'Instagram' : '';
+  return { ios, android, mobile: ios || android, standalone, inApp };
+}
+
+// Android Chrome 會先給一個「可以安裝」的事件，存起來讓按鈕使用
+const installPrompt = {
+  ev: null,
+  get available() { return !!this.ev; },
+  async prompt() {
+    if (!this.ev) return false;
+    const ev = this.ev; this.ev = null;
+    ev.prompt();
+    const { outcome } = await ev.userChoice.catch(() => ({}));
+    return outcome === 'accepted';
+  },
+};
+window.addEventListener('beforeinstallprompt', (ev) => {
+  ev.preventDefault();
+  installPrompt.ev = ev;
+  window.dispatchEvent(new Event('installable'));
+});
+
+// 學員頁面：手機上還沒安裝時，底部顯示一次「加到主畫面」提示（關掉後 30 天不再出現）
+document.addEventListener('DOMContentLoaded', () => {
+  const skip = ['/install', '/admin', '/reset', '/offline.html'];
+  const p = platform();
+  if (!p.mobile || p.standalone || skip.includes(location.pathname)) return;
+  const until = store('installHintUntil');
+  if (until && until > Date.now()) return;
+  const bar = document.createElement('div');
+  bar.className = 'install-bar';
+  bar.setAttribute('role', 'region');
+  bar.innerHTML = `<img src="/icons/icon-192.png" alt="" width="36" height="36">
+    <span>把約課加到手機主畫面，下次一點就開</span>
+    <a class="btn small" href="/install" data-install>怎麼做</a>
+    <button type="button" class="install-x" aria-label="關閉">×</button>`;
+  const go = bar.querySelector('[data-install]');
+  const upgrade = () => { if (installPrompt.available) go.textContent = tr('安裝'); };
+  upgrade();
+  window.addEventListener('installable', upgrade);
+  go.addEventListener('click', async (ev) => {
+    if (!installPrompt.available) return;          // 沒有安裝事件（iPhone 等）就去說明頁
+    ev.preventDefault();
+    if (await installPrompt.prompt()) bar.remove();
+  });
+  bar.querySelector('.install-x').addEventListener('click', () => {
+    store('installHintUntil', Date.now() + 30 * 86400000);
+    bar.remove(); document.body.classList.remove('has-install-bar');
+  });
+  document.body.appendChild(bar);
+  document.body.classList.add('has-install-bar');
+});

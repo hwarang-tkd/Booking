@@ -280,7 +280,26 @@ const EN = {
   '⚠️ 你目前沒有可用的': '⚠️ You currently have no ', '未扣時數': 'No hours used',
 
   '查看學員資料': 'View student profile', '只看這位學員的預約與出席率': 'Show only this student\'s bookings and attendance',
-  '不扣堂': 'No charge', '未扣堂（欠堂數）': 'Owing credits', '已約課但沒有堂數可扣，付費開卡後會自動扣抵': 'Booked without credits — will be applied automatically once a card is added', '改回扣堂': 'Charge credit', '已改成不扣堂': 'Marked as no charge',
+  '不扣堂': 'No charge',
+  // 加到主畫面（App）
+  '加到主畫面': 'Add to Home Screen', '把約課加到手機主畫面': 'Add booking to your home screen',
+  '像 App 一樣，下次在桌面點一下就能約課，不用再找網址。': 'Use it like an app — tap the icon on your home screen to book, no need to find the link.',
+  '✅ 你現在就是用 App 開啟的，已經安裝好了！': '✅ You\'re already using the app!',
+  '先用手機的瀏覽器打開': 'Open it in your phone\'s browser first', '你現在是在': 'You opened this page inside',
+  '裡面開啟網頁，這裡沒辦法加到主畫面。': ', which can\'t add it to your home screen.',
+  '點右上角（或右下角）的': 'Tap the', '選單': 'menu (top or bottom right)',
+  '選': 'Choose', '「用預設瀏覽器開啟」': '“Open in default browser”', '（iPhone 是 Safari，Android 是 Chrome）': ' (Safari on iPhone, Chrome on Android)',
+  '在瀏覽器裡再照下面的步驟加到主畫面': 'Then follow the steps below in the browser', '用瀏覽器開啟 →': 'Open in browser →',
+  '🤖 Android 手機': '🤖 Android', '📲 安裝 App': '📲 Install app', '用': 'Open the booking site in', '打開約課網站': '',
+  '點右上角的': 'Tap the', '「安裝應用程式」': '“Install app”', '或': 'or', '「加到主畫面」': '“Add to Home screen”',
+  '按': 'Tap', '「安裝」': '“Install”', '，桌面就會出現花郎約課的圖示': ' — the Hwarang icon appears on your home screen',
+  '🍎 iPhone / iPad': '🍎 iPhone / iPad', '點下方的': 'Tap the', '分享': 'Share', '按鈕': 'button', '（方框加向上箭頭）': ' (square with an up arrow) at the bottom',
+  '往下滑，點': 'Scroll down and tap', '「加入主畫面」': '“Add to Home Screen”', '點右上角': 'Tap', '「新增」': '“Add”',
+  '💡 小提醒': '💡 Tips', '第一次從桌面圖示打開時，需要': 'The first time you open it from the icon, ', '再登入一次': 'log in once more',
+  '，之後就會記住。': ' — it remembers you after that.', 'App 會自動更新，不需要重新安裝。': 'The app updates itself — no need to reinstall.',
+  '約課需要網路連線。': 'Booking needs an internet connection.', '已安裝，可以從桌面打開囉！': 'Installed — open it from your home screen!',
+  '把約課加到手機主畫面，下次一點就開': 'Add booking to your home screen — one tap next time', '怎麼做': 'How', '安裝': 'Install',
+  '📲 加到手機主畫面': '📲 Add to home screen', '未扣堂（欠堂數）': 'Owing credits', '已約課但沒有堂數可扣，付費開卡後會自動扣抵': 'Booked without credits — will be applied automatically once a card is added', '改回扣堂': 'Charge credit', '已改成不扣堂': 'Marked as no charge',
   '已改回扣堂，但沒有可用的堂數，標示為未扣堂': 'Charging restored, but no usable credits — marked "No credit"',
   '把這堂改成「不扣堂」（例如補課、贈送）？': 'Mark this class as "No charge" (e.g. make-up or free class)?',
   '不會再提醒學員繳費。': 'The student will no longer be reminded to pay.',
@@ -586,6 +605,8 @@ const ATTRS = ['placeholder', 'title', 'aria-label'];
 function translateTree(root) {
   if (!isEn) return;
   if (root.nodeType === Node.TEXT_NODE) {
+    // 頁面還在載入時，<script> 的內容也會以文字節點加入；不能翻譯（會把換行壓掉、弄壞程式）
+    if (root.parentElement && root.parentElement.closest('[data-noi18n], script, style, textarea')) return;
     const t = tr(root.nodeValue);
     if (t !== root.nodeValue) root.nodeValue = t;
     return;

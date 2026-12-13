@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>加到主畫面</title>
+  <link rel="icon" href="/logo.png" type="image/png">
+  <meta name="theme-color" content="#d4959a">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="花郎約課">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/"><img src="/logo.png" alt=""><span data-school>花郎武道館</span></a>
+      <nav class="nav" data-student>
+        <a href="/">預約課程</a>
+        <a href="/rent">場地租借</a>
+        <a href="/info">課表</a>
+        <a href="/rates">收費</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="install">
+    <div class="install-hero">
+      <img src="/icons/icon-192.png" alt="" width="88" height="88">
+      <div>
+        <h1>把約課加到手機主畫面</h1>
+        <p class="muted">像 App 一樣，下次在桌面點一下就能約課，不用再找網址。</p>
+      </div>
+    </div>
+
+    <div id="installed" class="alert ok hidden">✅ 你現在就是用 App 開啟的，已經安裝好了！</div>
+
+    <!-- 在 LINE／Facebook／Instagram 裡打開時，要先換到手機的瀏覽器 -->
+    <div id="inapp" class="card hidden">
+      <h2>先用手機的瀏覽器打開</h2>
+      <p>你現在是在 <b id="inappName">LINE</b> 裡面開啟網頁，這裡沒辦法加到主畫面。</p>
+      <ol class="steps">
+        <li>點右上角（或右下角）的 <b>⋯</b> 選單</li>
+        <li>選<b>「用預設瀏覽器開啟」</b>（iPhone 是 Safari，Android 是 Chrome）</li>
+        <li>在瀏覽器裡再照下面的步驟加到主畫面</li>
+      </ol>
+      <p id="lineOpen" class="hidden"><a class="btn" href="/install?openExternalBrowser=1">用瀏覽器開啟 →</a></p>
+    </div>
+
+    <div id="android" class="card">
+      <h2>🤖 Android 手機</h2>
+      <p id="installBtnBox" class="hidden"><button class="btn" id="installBtn" type="button">📲 安裝 App</button></p>
+      <ol class="steps">
+        <li>用 <b>Chrome</b> 打開約課網站</li>
+        <li>點右上角的 <b>⋮</b> 選單</li>
+        <li>選<b>「安裝應用程式」</b>或<b>「加到主畫面」</b></li>
+        <li>按<b>「安裝」</b>，桌面就會出現花郎約課的圖示</li>
+      </ol>
+    </div>
+
+    <div id="ios" class="card">
+      <h2>🍎 iPhone / iPad</h2>
+      <ol class="steps">
+        <li>用 <b>Safari</b> 打開約課網站</li>
+        <li>點下方的<b>分享</b>按鈕 <span class="share-ico" aria-hidden="true">⬆︎</span>（方框加向上箭頭）</li>
+        <li>往下滑，點<b>「加入主畫面」</b></li>
+        <li>點右上角<b>「新增」</b>，桌面就會出現花郎約課的圖示</li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <h2>💡 小提醒</h2>
+      <ul class="tips">
+        <li>第一次從桌面圖示打開時，需要<b>再登入一次</b>，之後就會記住。</li>
+        <li>App 會自動更新，不需要重新安裝。</li>
+        <li>約課需要網路連線。</li>
+      </ul>
+    </div>
+  </main>
+
+  <footer class="site"></footer>
+
+  <script src="/i18n.js"></script>
+  <script src="/common.js"></script>
+  <script>
+    (async () => {
+      applyConfig().catch(() => {});
+      const $ = (id) => document.getElementById(id);
+      const p = platform();
+      if (p.standalone) $('installed').classList.remove('hidden');
+      if (p.inApp) {
+        $('inapp').classList.remove('hidden');
+        $('inappName').textContent = p.inApp;
+        if (p.inApp === 'LINE') $('lineOpen').classList.remove('hidden');
+      }
+      // 把使用者的手機那一段放前面
+      if (p.ios) $('android').before($('ios'));
+      const showBtn = () => { if (installPrompt.available) $('installBtnBox').classList.remove('hidden'); };
+      showBtn();
+      window.addEventListener('installable', showBtn);
+      $('installBtn').addEventListener('click', async () => {
+        if (await installPrompt.prompt()) { $('installBtnBox').classList.add('hidden'); toast('已安裝，可以從桌面打開囉！'); }
+      });
+    })();
+  </script>
+</body>
+</html>

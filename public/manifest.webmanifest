@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "花郎武道館 約課",
+  "short_name": "花郎約課",
+  "description": "花郎武道館 Hwarang Martial Arts 線上約課、場地租借",
+  "lang": "zh-Hant",
+  "start_url": "/?source=app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#faf3f3",
+  "theme_color": "#d4959a",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "我的預約", "url": "/my", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "場地租借", "url": "/rent", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
