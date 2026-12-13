@@ -529,9 +529,12 @@ function createApp(cfg) {
     return { type, date: b.date, start: b.start, end: R.toTime(endM), minutes: hours * 60, people, units: hours * people,
       price: R.rentalPrice(type, hours * 60, people), note: str(b.note, 200, '備註', { required: false }) };
   }
+  /** 某天每 30 分鐘的使用狀況（課程、租借、固定租借）。 */
+  const daySegs = (date) => R.daySegments({ open: cfg.rentalOpen, close: cfg.rentalClose, slots: store.slotsOnDay(date),
+    rentals: [...store.rentalsOn(date), ...store.rentalBlocksOn(date).map((b) => ({ start: b.start, end: b.end, fixed: true }))] });
   /** 在交易中檢查：時段內每 30 分鐘都沒有課程、而且還沒到上限。 */
   function rentalConflict(r) {
-    const segs = R.daySegments({ open: cfg.rentalOpen, close: cfg.rentalClose, slots: store.slotsOnDay(r.date), rentals: store.rentalsOn(r.date) });
+    const segs = daySegs(r.date);
     for (const sg of segs) {
       if (sg.start < R.toMin(r.end) && R.toMin(r.start) < sg.end) {
         const e = R.checkSegment(sg, r.type, r.people);
@@ -566,13 +569,13 @@ function createApp(cfg) {
     const date = url.searchParams.get('date');
     if (!T.isValidDate(date)) throw new HttpError(400, '日期格式錯誤');
     ensureGenerated(T.addDays(today(), cfg.bookAheadDays + 1));
-    const segs = R.daySegments({ open: cfg.rentalOpen, close: cfg.rentalClose, slots: store.slotsOnDay(date), rentals: store.rentalsOn(date) });
+    const segs = daySegs(date);
     const nowT = now();
     return {
       date,
       // closed：已經過了或不到截止時間，不能再線上預約
       segments: segs.map((sg) => ({ time: sg.time, closed: T.minutesBetween(nowT, `${date}T${sg.time}`) < cfg.rentalCutoffHours * 60,
-        classBusy: sg.classBusy,
+        classBusy: sg.classBusy, fixed: sg.fixed,
         group: sg.group, private: sg.private, self: sg.self })),
     };
   });
@@ -637,7 +640,61 @@ function createApp(cfg) {
     const from = url.searchParams.get('from') || today();
     const to = url.searchParams.get('to') || T.addDays(from, 7);
     if (!T.isValidDate(from) || !T.isValidDate(to)) throw new HttpError(400, '日期格式錯誤');
-    return { rentals: store.rentalsBetween(from, to).map((r) => ({ ...publicRental(r), studentName: r.student_name, studentEmail: r.student_email })) };
+    const fixed = [];
+    for (let d = from; d < to && fixed.length < 500; d = T.addDays(d, 1)) {
+      for (const b of store.rentalBlocksOn(d)) fixed.push({ ...publicBlock(b), date: d });
+    }
+    return { rentals: store.rentalsBetween(from, to).map((r) => ({ ...publicRental(r), studentName: r.student_name, studentEmail: r.student_email })),
+      fixed };
+  });
+
+  // ---------- 固定租借（每週同一時段整個場地已被租用） ----------
+  const publicBlock = (b) => ({ id: b.id, weekday: b.weekday, start: b.start, end: b.end, name: b.name, note: b.note,
+    startDate: b.start_date, endDate: b.end_date });
+  function parseBlock(b) {
+    const weekday = int(b.weekday, 0, 6, '星期');
+    for (const k of ['start', 'end']) {
+      if (!T.isValidTime(b[k]) || R.toMin(b[k]) % R.STEP) throw new HttpError(400, '時間需為整點或半點');
+    }
+    if (R.toMin(b.end) <= R.toMin(b.start)) throw new HttpError(400, '結束時間需晚於開始時間');
+    const date = (k) => {
+      const v = String(b[k] || '');
+      if (v && !T.isValidDate(v)) throw new HttpError(400, '日期格式錯誤');
+      return v;
+    };
+    const startDate = date('startDate'), endDate = date('endDate');
+    if (startDate && endDate && endDate < startDate) throw new HttpError(400, '結束日期不能早於開始日期');
+    return { weekday, start: b.start, end: b.end, name: str(b.name, 60, '租借人', { required: false }) || '固定租借',
+      note: str(b.note, 200, '備註', { required: false }), startDate, endDate };
+  }
+  /** 跟固定租借時段重疊的已預約租借（接下來 90 天），提醒老師處理。 */
+  function blockConflicts(b) {
+    const from = today(), to = T.addDays(from, 90);
+    return store.rentalsBetween(from, to).filter((r) => r.status === 'active' && T.weekday(r.date) === b.weekday
+      && (!b.startDate || r.date >= b.startDate) && (!b.endDate || r.date <= b.endDate)
+      && R.toMin(r.start) < R.toMin(b.end) && R.toMin(b.start) < R.toMin(r.end))
+      .map((r) => ({ id: r.id, date: r.date, start: r.start, end: r.end, name: r.contact_name }));
+  }
+  route('GET', /^\/api\/admin\/rental-blocks$/, (req) => {
+    requireAdmin(req);
+    return { blocks: store.rentalBlocks().map(publicBlock) };
+  });
+  route('POST', /^\/api\/admin\/rental-blocks$/, (req, url, body) => {
+    requireAdmin(req);
+    const b = parseBlock(body);
+    const id = store.addRentalBlock(b);
+    return { status: 201, body: { id, conflicts: blockConflicts(b) } };
+  });
+  route('PUT', /^\/api\/admin\/rental-blocks\/(\d+)$/, (req, url, body, [, id]) => {
+    requireAdmin(req);
+    const b = parseBlock(body);
+    if (!store.updateRentalBlock(Number(id), b)) throw new HttpError(404, '找不到這個固定租借');
+    return { ok: true, conflicts: blockConflicts(b) };
+  });
+  route('DELETE', /^\/api\/admin\/rental-blocks\/(\d+)$/, (req, url, body, [, id]) => {
+    requireAdmin(req);
+    if (!store.deleteRentalBlock(Number(id))) throw new HttpError(404, '找不到這個固定租借');
+    return { ok: true };
   });
 
   // 老師代訂（可每週重複，例如固定租借時段）；不受「已經過了」的限制，方便補登

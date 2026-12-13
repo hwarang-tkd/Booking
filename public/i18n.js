@@ -230,6 +230,15 @@ const EN = {
   '這個時段已經有人租借（一對一或自主訓練），不能包場': 'others have rented this time, so it can\'t be booked out',
   '這個時段的一對一已經滿 3 組': 'one-on-one is full (3 pairs)', '這個時段的自主訓練已經滿 6 人': 'self-training is full (6 people)',
   '租借人姓名': 'Renter name', '重複週數': 'Repeat weeks',
+  '固定租借（每週）': 'Fixed weekly rentals', '固定租借': 'Fixed rental', '📌 固定租借': '📌 Fixed rental', '整個場地': 'Whole venue',
+  '每週固定被租用的時段，整個場地都不能再租借（學員租借頁會顯示「固定租借」）。':
+    'Time slots rented out every week. The whole venue is unavailable then (the rental page shows "Fixed rental").',
+  '開始': 'Start', '結束': 'End', '從': 'From', '到': 'Until', '（選填，空白 = 一直持續）': '(optional, blank = ongoing)',
+  '新增固定租借': 'Add fixed rental', '儲存變更': 'Save changes', '目前沒有固定租借': 'No fixed rentals',
+  '整個場地不開放租借': 'Whole venue unavailable', '持續': 'ongoing', '已刪除固定租借': 'Fixed rental deleted',
+  '這個時段是固定租借，不能租借': 'this time is a fixed rental', '找不到這個固定租借': 'Fixed rental not found',
+  '結束時間需晚於開始時間': 'End time must be after start time', '時間需為整點或半點': 'Times must be on the hour or half hour',
+  '刪除後這個時段就可以讓學員租借。': 'Students will be able to rent this time after it is deleted.',
   // 報表匯出
   '報表匯出': 'Export', '本月': 'This month', '上個月': 'Last month', '最近 30 天': 'Last 30 days', '未來 30 天': 'Next 30 days',
   '開始日期': 'From', '結束日期': 'To', '（選填，不填 = 全部學員）': '(optional — leave blank for all students)',
@@ -564,6 +573,9 @@ const PATTERNS = [
   ['已刪除，保留 {} 堂已有人預約的課', (n) => `Deleted — kept ${plural(n, 'class', 'classes')} that already have bookings`],
   ['✅ 已新增：{} {}', (a, b) => `✅ Added: ${a} ${b}`], ['已建立 {}「{}」', (s, c) => `Created "${c}" on ${s}`],
   ['✅ 已建立 {}「{}」', (s, c) => `✅ Created "${c}" on ${s}`],
+  ['✅ 已儲存：{} {}', (a, b) => `✅ Saved: ${a} ${b}`],
+  ['刪除固定租借「{} {} {}」？', (d, t, n) => `Delete fixed rental "${d} ${t} ${n}"?`],
+  ['⚠️ 這個時段已經有 {} 筆租借（{}），請自行聯絡處理。', (n, l) => `⚠️ ${plural(n, 'rental', 'rentals')} already booked at this time (${l}) — please contact them.`],
 ];
 
 const CJK = /[㐀-鿿！-｠、-〿]/;

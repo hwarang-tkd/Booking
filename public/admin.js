@@ -991,7 +991,69 @@
     f.date.value = todayStr();
     const syncType = () => $('rPeople').classList.toggle('hidden', f.type.value !== 'self');
     f.type.addEventListener('change', syncType); syncType();
+    // 固定租借表單
+    const bf = $('blockForm');
+    bf.weekday.innerHTML = [1, 2, 3, 4, 5, 6, 0].map((d) => `<option value="${d}">禮拜${DOW[d]}</option>`).join('');
+    bf.weekday.value = '3';
+    bf.start.innerHTML = starts.map((t) => `<option>${t}</option>`).join('');
+    bf.end.innerHTML = [...starts.slice(1), rc.close].map((t) => `<option>${t}</option>`).join('');
+    bf.start.value = starts.includes('17:00') ? '17:00' : starts[0];
+    bf.end.value = '18:30';
   }
+
+  // ---------- 固定租借 ----------
+  const blockText = (b) => `每週${DOW[b.weekday]} ${b.start}–${b.end}`;
+  async function loadBlocks() {
+    const box = $('blockList');
+    try {
+      const { blocks } = await call('/api/admin/rental-blocks');
+      if (!blocks.length) { box.innerHTML = '<div class="card empty" style="padding:14px">目前沒有固定租借</div>'; return; }
+      box.innerHTML = '';
+      for (const b of blocks) {
+        const el = document.createElement('div');
+        el.className = 'card'; el.style.cssText = 'margin-bottom:8px;padding:10px 14px';
+        const range = b.startDate || b.endDate ? `${b.startDate ? fmtDate(b.startDate) : ''} – ${b.endDate ? fmtDate(b.endDate) : '持續'}` : '';
+        el.innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <div style="flex:1;min-width:200px"><b>📌 <span>${esc(blockText(b))}</span></b>　${esc(b.name)}
+            <div class="muted" style="font-size:.85rem">${[range, b.note].filter(Boolean).map(esc).join('・') || '整個場地不開放租借'}</div></div>
+          <div class="btns" style="margin:0"><button class="btn secondary small" data-a="edit">編輯</button>
+            <button class="btn danger small" data-a="del">刪除</button></div></div>`;
+        el.querySelector('[data-a=edit]').onclick = () => {
+          const f = $('blockForm');
+          for (const k of ['id', 'weekday', 'start', 'end', 'name', 'note', 'startDate', 'endDate']) f[k].value = b[k] ?? '';
+          $('blockSubmit').textContent = '儲存變更'; $('blockCancel').classList.remove('hidden');
+          f.scrollIntoView({ block: 'center' });
+        };
+        el.querySelector('[data-a=del]').onclick = async () => {
+          if (!confirm(`刪除固定租借「${blockText(b)} ${b.name}」？\n\n刪除後這個時段就可以讓學員租借。`)) return;
+          try { await call(`/api/admin/rental-blocks/${b.id}`, { method: 'DELETE' }); toast('已刪除固定租借'); loadBlocks(); loadRentals(); } catch (e) { fail(e); }
+        };
+        box.appendChild(el);
+      }
+    } catch (e) { if (e.status !== 401) box.innerHTML = `<div class="alert error">${esc(e.message)}</div>`; }
+  }
+  const resetBlockForm = () => {
+    const f = $('blockForm');
+    f.id.value = ''; f.name.value = ''; f.note.value = ''; f.startDate.value = ''; f.endDate.value = '';
+    $('blockSubmit').textContent = '新增固定租借'; $('blockCancel').classList.add('hidden');
+  };
+  $('blockCancel').onclick = resetBlockForm;
+  $('blockForm').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const f = ev.target, msg = $('blockMsg');
+    const body = { weekday: Number(f.weekday.value), start: f.start.value, end: f.end.value, name: f.name.value.trim(),
+      note: f.note.value.trim(), startDate: f.startDate.value, endDate: f.endDate.value };
+    try {
+      const r = f.id.value
+        ? await call(`/api/admin/rental-blocks/${f.id.value}`, { method: 'PUT', body })
+        : await call('/api/admin/rental-blocks', { method: 'POST', body });
+      msg.className = 'alert ok';
+      msg.textContent = `✅ 已${f.id.value ? '儲存' : '新增'}：${blockText(body)}`
+        + (r.conflicts.length ? `\n⚠️ 這個時段已經有 ${r.conflicts.length} 筆租借（${r.conflicts.slice(0, 3).map((c) => `${fmtDate(c.date)} ${c.name}`).join('、')}${r.conflicts.length > 3 ? '…' : ''}），請自行聯絡處理。` : '');
+      msg.style.whiteSpace = 'pre-line';
+      resetBlockForm(); loadBlocks(); loadRentals();
+    } catch (e) { msg.className = 'alert error'; msg.textContent = e.message; }
+  });
 
   async function loadRentals() {
     const box = $('rentalList');
@@ -1002,8 +1064,11 @@
       if (!rWeek) rWeek = mondayOf(todayStr());
       const to = addDays(rWeek, 7);
       $('rRange').textContent = `${fmtDate(rWeek)} – ${fmtDate(addDays(rWeek, 6))}`;
-      const { rentals } = await call(`/api/admin/rentals?from=${rWeek}&to=${to}`);
-      const live = rentals.filter((r) => r.status === 'active' && !r.passName);   // 扣時數的不另外收費
+      loadBlocks();
+      const { rentals: list, fixed } = await call(`/api/admin/rentals?from=${rWeek}&to=${to}`);
+      const rentals = [...list, ...fixed.map((b) => ({ ...b, fixed: true }))]
+        .sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`));
+      const live = list.filter((r) => r.status === 'active' && !r.passName);   // 扣時數的不另外收費
       const total = live.reduce((n, r) => n + r.price, 0), unpaid = live.filter((r) => !r.paid).reduce((n, r) => n + r.price, 0);
       $('rSum').textContent = `本週 ${live.length} 筆租借，共 ${total.toLocaleString()} 元，未收款 ${unpaid.toLocaleString()} 元`;
       if (!rentals.length) { box.innerHTML = '<div class="card empty">這週沒有場地租借</div>'; return; }
@@ -1022,6 +1087,14 @@
           const h = document.createElement('div'); h.className = 'day-head'; h.textContent = fmtDate(r.date); box.appendChild(h); last = r.date;
         }
         const el = document.createElement('div');
+        if (r.fixed) {
+          el.className = 'card' + (over(r) ? ' past' : '');
+          el.style.cssText = 'margin-bottom:8px;padding:10px 14px;border-left:4px solid var(--muted)';
+          el.innerHTML = `<b>${r.start}–${r.end}</b>　📌 固定租借 <span class="badge">整個場地</span>
+            ${r.name && r.name !== '固定租借' ? `<div style="font-size:.9rem">${esc(r.name)}</div>` : ''}${r.note ? `<div class="muted" style="font-size:.85rem">${esc(r.note)}</div>` : ''}`;
+          box.appendChild(el);
+          continue;
+        }
         const cancelled = r.status === 'cancelled';
         el.className = 'card' + (cancelled ? ' past' : '');
         el.style.cssText = 'margin-bottom:8px;padding:10px 14px';

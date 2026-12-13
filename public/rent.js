@@ -55,6 +55,7 @@
   function segState(s, people = 1) {
     if (s.closed) return ['off', '已截止'];
     if (s.classBusy) return ['off', '有課程'];
+    if (s.fixed) return ['off', '固定租借'];
     if (s.group) return ['off', '已包場'];
     if (type === 'group') return s.private || s.self ? ['off', '已有人租借'] : ['ok', '可租借'];
     if (type === 'private') {

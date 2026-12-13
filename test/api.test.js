@@ -1083,6 +1083,41 @@ describe('付費後自動扣抵之前未扣堂的課', () => {
     assert.deepEqual(usage.map((x) => x.past), [false, false, true, true]);
   });
 
+  test('固定租借：預設每週三 17:00–18:30，整個場地不能租；可新增、修改、刪除', async () => {
+    const { blocks } = (await req('/api/admin/rental-blocks', { auth: admin })).data;
+    assert.deepEqual(blocks.map((b) => [b.weekday, b.start, b.end]), [[3, '17:00', '18:30']]);
+    // 下一個週三
+    let wed = T.addDays(today(), 3);
+    while (T.weekday(wed) !== 3) wed = T.addDays(wed, 1);
+    const seg = (await req(`/api/rentals/availability?date=${wed}`)).data.segments;
+    assert.deepEqual(seg.filter((s) => s.fixed).map((s) => s.time), ['17:00', '17:30', '18:00']);
+    assert.equal(seg.find((s) => s.time === '18:30').fixed, false);
+    const r1 = await req('/api/rentals', { method: 'POST', auth: t, body: { type: 'self', date: wed, start: '16:00', hours: 1.5 } });
+    assert.equal(r1.status, 409); assert.match(r1.data.error, /固定租借/);
+    const r2 = await req('/api/admin/rentals', { method: 'POST', auth: admin, body: { studentId: st, type: 'private', date: wed, start: '18:00', hours: 1 } });
+    assert.equal(r2.status, 409);
+    const ok1 = await req('/api/rentals', { method: 'POST', auth: t, body: { type: 'self', date: wed, start: '18:30', hours: 1 } });
+    assert.equal(ok1.status, 201);
+    // 後台每週清單會列出來
+    const wk = (await req(`/api/admin/rentals?from=${wed}&to=${T.addDays(wed, 1)}`, { auth: admin })).data;
+    assert.deepEqual(wk.fixed.map((f) => [f.date, f.start, f.end]), [[wed, '17:00', '18:30']]);
+    // 新增：跟已經預約的租借重疊會提醒
+    const add = await req('/api/admin/rental-blocks', { method: 'POST', auth: admin, body: { weekday: 3, start: '18:30', end: '20:00', name: '外部團體' } });
+    assert.equal(add.status, 201);
+    assert.ok(add.data.conflicts.some((c) => c.date === wed && c.start === '18:30'));
+    // 修改：只到上週為止 → 這週三不受影響
+    assert.equal((await req(`/api/admin/rental-blocks/${add.data.id}`, { method: 'PUT', auth: admin, body: {
+      weekday: 3, start: '18:30', end: '20:00', name: '外部團體', endDate: T.addDays(today(), -1) } })).status, 200);
+    assert.equal((await req(`/api/rentals/availability?date=${wed}`)).data.segments.find((s) => s.time === '19:00').fixed, false);
+    assert.equal((await req('/api/admin/rental-blocks', { method: 'POST', auth: admin, body: { weekday: 3, start: '18:00', end: '17:00' } })).status, 400);
+    assert.equal((await req('/api/admin/rental-blocks', { method: 'POST', body: { weekday: 3, start: '10:00', end: '11:00' } })).status, 401);
+    // 刪除預設的週三 → 可以租了
+    assert.equal((await req(`/api/admin/rental-blocks/${blocks[0].id}`, { method: 'DELETE', auth: admin })).status, 200);
+    const ok2 = await req('/api/rentals', { method: 'POST', auth: t, body: { type: 'self', date: wed, start: '17:00', hours: 1 } });
+    assert.equal(ok2.status, 201);
+    for (const id of [ok1.data.rental.id, ok2.data.rental.id]) await req(`/api/admin/rentals/${id}/cancel`, { method: 'POST', auth: admin });
+  });
+
   test('場地租借：開場租卡後扣抵未付款的租借', async () => {
     const d = T.addDays(today(), 3);
     const r1 = await req('/api/rentals', { method: 'POST', auth: t, body: { type: 'self', date: d, start: '13:00', hours: 2 } });

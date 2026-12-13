@@ -168,6 +168,30 @@
         </div>
         <p class="muted" id="rSum" style="margin:0 0 6px;font-size:.9rem"></p>
         <div id="rentalList"></div>
+        <h2>固定租借（每週）</h2>
+        <p class="sub" style="margin-top:-4px">每週固定被租用的時段，整個場地都不能再租借（學員租借頁會顯示「固定租借」）。</p>
+        <div id="blockList"></div>
+        <form id="blockForm" class="card stack" style="margin-bottom:18px">
+          <input type="hidden" name="id">
+          <div class="row">
+            <label class="field">星期 <select name="weekday"></select></label>
+            <label class="field">開始 <select name="start"></select></label>
+            <label class="field">結束 <select name="end"></select></label>
+          </div>
+          <div class="row">
+            <label class="field">租借人 <span class="hint">（選填）</span><input type="text" name="name" maxlength="60" placeholder="固定租借"></label>
+            <label class="field">備註 <span class="hint">（選填）</span><input type="text" name="note" maxlength="200"></label>
+          </div>
+          <div class="row">
+            <label class="field">從 <span class="hint">（選填）</span><input type="date" name="startDate"></label>
+            <label class="field">到 <span class="hint">（選填，空白 = 一直持續）</span><input type="date" name="endDate"></label>
+          </div>
+          <div id="blockMsg" class="hidden"></div>
+          <div class="btns" style="margin:0">
+            <button class="btn" type="submit" id="blockSubmit">新增固定租借</button>
+            <button class="btn secondary hidden" type="button" id="blockCancel">取消編輯</button>
+          </div>
+        </form>
         <h2>代訂場地</h2>
         <form id="rentForm" class="card stack">
           <div class="row">
